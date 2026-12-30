@@ -47,6 +47,7 @@ struct ContentView: View {
     @AppStorage("placementDone") private var placementDone = false
     @AppStorage("theme") private var theme = "system"
     @State private var showTest = false
+    @State private var linkedWord: Word?      // widget'tan açılan kelime
     private let words = WordRepository.load()
 
     var body: some View {
@@ -76,11 +77,18 @@ struct ContentView: View {
             }
             .background(pageColor)
             .navigationTitle("Bugün")
+            .navigationDestination(item: $linkedWord) { WordView(word: $0) }
             .toolbar {
                 Button("Ayarlar") { showSettings = true }
             }
         }
         .tint(accent)
+        .onOpenURL { url in
+            // dailyword://word/42
+            guard url.host() == "word", let id = Int(url.lastPathComponent) else { return }
+            showSettings = false
+            linkedWord = word(id)
+        }
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .onAppear {
             refresh()
