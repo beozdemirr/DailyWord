@@ -33,6 +33,26 @@ final class ReviewLog {
     }
 }
 
+// Bitirilen her oyunun sonucu; istatistikler (Aşama 6) bunu kullanacak.
+@Model
+final class GameResult {
+    var game: String       // GameKind
+    var source: String     // GameSource
+    var correct: Int
+    var total: Int
+    var points: Int
+    var date: Date
+
+    init(game: String, source: String, correct: Int, total: Int, points: Int, date: Date) {
+        self.game = game
+        self.source = source
+        self.correct = correct
+        self.total = total
+        self.points = points
+        self.date = date
+    }
+}
+
 enum WordStatus: String, CaseIterable {
     case new = "Yeni", learned = "Öğrenildi", known = "Biliniyor", forgotten = "Unutuldu"
 
@@ -86,7 +106,7 @@ final class WordStore {
         do {
             // Kayıt uygulamanın kendi alanında durur; widget yalnızca planı okur.
             container = try ModelContainer(
-                for: WordProgress.self, ReviewLog.self,
+                for: WordProgress.self, ReviewLog.self, GameResult.self,
                 configurations: ModelConfiguration(groupContainer: .none)
             )
             try loadLearned()
@@ -181,6 +201,28 @@ final class WordStore {
             print("Öğrenme kaydı okunamadı: \(error)")
             return false
         }
+    }
+
+    // Oyunda bilinemeyen öğrenilmiş kelime 1 güne döner. Öğrenilmemiş kelimeye dokunulmaz.
+    func miss(_ word: Word) {
+        guard isLearned(word) else { return }
+        let id = word.id
+        do {
+            let records = FetchDescriptor<WordProgress>(predicate: #Predicate { $0.wordID == id })
+            guard let record = try context.fetch(records).first else { return }
+            record.step = 0
+            record.forgotten = true
+            record.reviewedAt = .now
+            if save() { learned[id] = Learning(record) }
+        } catch {
+            print("Öğrenme kaydı okunamadı: \(error)")
+        }
+    }
+
+    func saveGame(_ kind: GameKind, source: GameSource, correct: Int, total: Int, points: Int) {
+        context.insert(GameResult(game: kind.rawValue, source: source.rawValue,
+                                  correct: correct, total: total, points: points, date: .now))
+        _ = save()
     }
 
     private func loadLearned() throws {

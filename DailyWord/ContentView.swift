@@ -24,7 +24,7 @@ final class Speaker {
 
 // MARK: - Stil
 
-private let accent = Color(red: 0.20, green: 0.22, blue: 0.79)
+let accent = Color(red: 0.20, green: 0.22, blue: 0.79)
 private let ink = Color(red: 0.08, green: 0.09, blue: 0.11)
 let pageColor = Color(.systemGroupedBackground)
 let cardColor = Color(.secondarySystemGroupedBackground)
@@ -41,7 +41,7 @@ extension View {
 
 // Bugün ekranından açılan listeler.
 private enum Screen: Hashable {
-    case tomorrow, archive, review
+    case tomorrow, archive, review, games
 }
 
 struct ContentView: View {
@@ -70,6 +70,8 @@ struct ContentView: View {
                         WordList(words: words(forDayOffset: 0))
                     }
 
+                    NavigationLink("Oyunlar", value: Screen.games)
+                        .frame(minHeight: 44)
                     NavigationLink("Yarının kelimeleri", value: Screen.tomorrow)
                         .frame(minHeight: 44)
                     NavigationLink("Kelime arşivi", value: Screen.archive)
@@ -86,6 +88,7 @@ struct ContentView: View {
                 case .tomorrow: tomorrowScreen
                 case .archive: ArchiveView()
                 case .review: ReviewView()
+                case .games: GamesView()
                 }
             }
             .navigationDestination(item: $linkedWord) { WordView(word: $0) }
