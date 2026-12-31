@@ -6,5 +6,6 @@ nonisolated enum AppGroup {
     static let wordKey = "word"
     static let meaningKey = "meaning"
 
-    static var defaults: UserDefaults? { UserDefaults(suiteName: id) }
+    // Testler gerçek plana dokunmamak için bunu ayrı bir alanla değiştirir.
+    nonisolated(unsafe) static var defaults = UserDefaults(suiteName: id)
 }
