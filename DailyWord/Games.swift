@@ -123,7 +123,7 @@ struct GamesView: View {
     @Environment(WordStore.self) private var store
     @AppStorage("gameSource") private var savedSource = GameSource.mixed
     @AppStorage("crosswordLanguage") private var language = CrosswordLanguage.english
-    @State private var activeGame: GameKind?
+    @Binding var activeGame: GameKind?
 
     private var hasEnoughLearned: Bool { store.learned.count >= GameSource.minimumLearned }
     private var source: GameSource { hasEnoughLearned ? savedSource : .mixed }

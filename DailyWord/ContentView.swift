@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var tab = AppTab.today
     @State private var showSettings = false
     @State private var showTest = false
+    @State private var activeGame: GameKind?
     @State private var linkedWord: Word?      // widget'tan açılan kelime
 
     var body: some View {
@@ -26,7 +27,7 @@ struct ContentView: View {
             .tabItem { Label("Bugün", systemImage: "sun.max.fill") }
             .tag(AppTab.today)
 
-            NavigationStack { GamesView() }
+            NavigationStack { GamesView(activeGame: $activeGame) }
                 .tabItem { Label("Oyunlar", systemImage: "gamecontroller.fill") }
                 .tag(AppTab.games)
 
@@ -45,6 +46,7 @@ struct ContentView: View {
             // dailyword://word/42
             guard url.host() == "word", let id = Int(url.lastPathComponent) else { return }
             showSettings = false
+            activeGame = nil      // açık oyun kelimenin üstünü kapatmasın
             tab = .today
             linkedWord = store.word(id)
         }
