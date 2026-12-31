@@ -29,6 +29,7 @@ nonisolated enum Planner {
     }
     static let activeHours = 15          // değişim saatinden sonraki dönüş süresi
     private static let planKey = "plan"
+    private static let poolKey = "planPool"   // planın üretildiği kelime havuzu
 
     // Değişim saatinden önceki saatler bir önceki güne sayılır.
     static func wordDay(for date: Date) -> Date {
@@ -49,21 +50,32 @@ nonisolated enum Planner {
         let pool = words.filter { $0.cefrLevel == level }.map(\.id)
         guard !pool.isEmpty else { return plans }
 
-        var uses: [Int: Int] = [:]
-        for id in plans.flatMap(\.wordIDs) { uses[id, default: 0] += 1 }
-
         let calendar = Calendar.current
         let today = wordDay(for: now)
+
+        // Kelime listesi değiştiyse gelecek günler yeniden planlanır; bugün ve geçmiş kalır.
+        let sortedPool = pool.sorted()
+        if AppGroup.defaults?.array(forKey: poolKey) as? [Int] != sortedPool {
+            plans.removeAll { $0.day > today }
+            AppGroup.defaults?.set(sortedPool, forKey: poolKey)
+        }
+
+        var uses: [Int: Int] = [:]
+        for id in plans.flatMap(\.wordIDs) { uses[id, default: 0] += 1 }
 
         for offset in 0..<60 {
             let day = calendar.date(byAdding: .day, value: offset, to: today)!
             if plans.contains(where: { $0.day == day }) { continue }
 
-            // En az gösterilenler önce, eşit olanlar rastgele sırada.
+            // Komşu günlerin kelimeleri sona atılır; havuz yetiyorsa hiç seçilmez.
+            let neighbours = [-1, 1].map { calendar.date(byAdding: .day, value: $0, to: day)! }
+            let recent = Set(plans.filter { neighbours.contains($0.day) }.flatMap(\.wordIDs))
+
+            // Sonra en az gösterilenler önce, eşit olanlar rastgele sırada.
             let ranked = pool
-                .map { (uses[$0] ?? 0, Double.random(in: 0..<1), $0) }
-                .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
-            let picked = ranked.prefix(dailyCount).map { $0.2 }
+                .map { (recent.contains($0) ? 1 : 0, uses[$0] ?? 0, Double.random(in: 0..<1), $0) }
+                .sorted { ($0.0, $0.1, $0.2) < ($1.0, $1.1, $1.2) }
+            let picked = ranked.prefix(dailyCount).map { $0.3 }
 
             for id in picked { uses[id, default: 0] += 1 }
             plans.append(DayPlan(day: day, wordIDs: picked))
@@ -93,6 +105,14 @@ nonisolated enum Planner {
             Slot(date: start.addingTimeInterval(Double(i) * step),
                  wordID: id, index: i + 1, total: plan.wordIDs.count)
         }
+    }
+
+    // Ayarlar'da gösterilen aralık: "2 saat 30 dakikada bir".
+    static func intervalText(count: Int) -> String {
+        guard count > 1 else { return "Günde bir kez" }
+        let minutes = Int((Double(activeHours * 60) / Double(count)).rounded())
+        let (hours, rest) = (minutes / 60, minutes % 60)
+        return rest == 0 ? "\(hours) saatte bir" : "\(hours) saat \(rest) dakikada bir"
     }
 
     static func currentSlot(in plans: [DayPlan], at now: Date = .now) -> Slot? {

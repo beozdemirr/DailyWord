@@ -129,7 +129,8 @@ struct ContentView: View {
     }
 
     private func wordList(_ list: [Word]) -> some View {
-        VStack(spacing: 0) {
+        // Lazy: satırlar ekrana gelince kurulur, uzun listede akıcı kalır.
+        LazyVStack(spacing: 0) {
             ForEach(list) { word in
                 NavigationLink {
                     WordView(word: word)

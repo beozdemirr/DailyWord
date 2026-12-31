@@ -19,6 +19,11 @@ struct SettingsView: View {
                     }
                     Stepper("Günlük kelime: \(dailyCount)", value: $dailyCount, in: 1...10)
                     DatePicker("Değişim saati", selection: changeTime, displayedComponents: .hourAndMinute)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Kelime değişimi: \(Planner.intervalText(count: dailyCount))")
+                        Text(slotTimes).foregroundStyle(.secondary)
+                    }
+                    .font(.footnote)
                 } footer: {
                     Text("Seviye veya kelime sayısı değişirse yeni plan yarından itibaren geçerli olur.")
                 }
@@ -35,6 +40,17 @@ struct SettingsView: View {
             .onChange(of: dailyCount) { Planner.dropPlans(includingToday: false) }
             .fullScreenCover(isPresented: $showTest) { PlacementTestView() }
         }
+    }
+
+    // Kelimelerin değişeceği saatler: "09:00 · 11:30 · 14:00"
+    private var slotTimes: String {
+        let plan = DayPlan(day: Calendar.current.startOfDay(for: .now), wordIDs: Array(0..<dailyCount))
+        return Planner.slots(for: plan)
+            .map { slot in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: slot.date)
+                return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+            }
+            .joined(separator: " · ")
     }
 
     // Saat seçici Date ister; biz dakika olarak saklıyoruz.
