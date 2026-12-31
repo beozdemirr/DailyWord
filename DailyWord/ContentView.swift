@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 import AVFoundation
 
 // MARK: - Telaffuz
@@ -27,8 +26,8 @@ final class Speaker {
 
 private let accent = Color(red: 0.20, green: 0.22, blue: 0.79)
 private let ink = Color(red: 0.08, green: 0.09, blue: 0.11)
-private let pageColor = Color(.systemGroupedBackground)
-private let cardColor = Color(.secondarySystemGroupedBackground)
+let pageColor = Color(.systemGroupedBackground)
+let cardColor = Color(.secondarySystemGroupedBackground)
 
 private extension View {
     func card() -> some View {
@@ -40,15 +39,19 @@ private extension View {
 
 // MARK: - Bugün
 
+// Bugün ekranından açılan listeler.
+private enum Screen: Hashable {
+    case tomorrow, archive
+}
+
 struct ContentView: View {
+    @Environment(WordStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
-    @State private var plans: [DayPlan] = []
     @State private var showSettings = false
     @AppStorage("placementDone") private var placementDone = false
     @AppStorage("theme") private var theme = "system"
     @State private var showTest = false
     @State private var linkedWord: Word?      // widget'tan açılan kelime
-    private let words = WordRepository.load()
 
     var body: some View {
         NavigationStack {
@@ -60,23 +63,28 @@ struct ContentView: View {
 
                     hero
 
-                    Text("Günün kelimeleri").font(.headline)
-                    wordList(words(forDayOffset: 0))
-
-                    NavigationLink("Yarının kelimeleri") {
-                        listScreen("Yarın", words(forDayOffset: 1))
+                    if !words(forDayOffset: 0).isEmpty {
+                        Text("Günün kelimeleri").font(.headline)
+                        WordList(words: words(forDayOffset: 0))
                     }
-                    .frame(minHeight: 44)
 
-                    NavigationLink("Tüm kelimeler (\(words.count))") {
-                        listScreen("Tüm kelimeler", words)
-                    }
-                    .frame(minHeight: 44)
+                    NavigationLink("Yarının kelimeleri", value: Screen.tomorrow)
+                        .frame(minHeight: 44)
+                    NavigationLink("Kelime arşivi", value: Screen.archive)
+                        .frame(minHeight: 44)
                 }
                 .padding(20)
             }
             .background(pageColor)
             .navigationTitle("Bugün")
+            // Değere bağlı geçiş: kelime plandan çıkınca açık detay ekranı değişmez.
+            .navigationDestination(for: Word.self) { WordView(word: $0) }
+            .navigationDestination(for: Screen.self) { screen in
+                switch screen {
+                case .tomorrow: tomorrowScreen
+                case .archive: ArchiveView()
+                }
+            }
             .navigationDestination(item: $linkedWord) { WordView(word: $0) }
             .toolbar {
                 Button("Ayarlar") { showSettings = true }
@@ -87,26 +95,25 @@ struct ContentView: View {
             // dailyword://word/42
             guard url.host() == "word", let id = Int(url.lastPathComponent) else { return }
             showSettings = false
-            linkedWord = word(id)
+            linkedWord = store.word(id)
         }
         .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
         .onAppear {
-            refresh()
+            store.refresh()
             if !placementDone { showTest = true }
         }
-        .sheet(isPresented: $showSettings, onDismiss: refresh) { SettingsView() }
-        .fullScreenCover(isPresented: $showTest, onDismiss: refresh) { PlacementTestView() }
+        .sheet(isPresented: $showSettings, onDismiss: store.refresh) { SettingsView() }
+        .fullScreenCover(isPresented: $showTest, onDismiss: store.refresh) { PlacementTestView() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { refresh() }
+            if phase == .active { store.refresh() }
         }
     }
 
     @ViewBuilder
     private var hero: some View {
-        if let slot = Planner.currentSlot(in: plans), let word = word(slot.wordID) {
-            NavigationLink {
-                WordView(word: word)
-            } label: {
+        let slot = Planner.currentSlot(in: store.plans)
+        if let slot, let word = slot.wordID.flatMap({ store.word($0) }) {
+            NavigationLink(value: word) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Şu anki kelime · \(slot.index) / \(slot.total)")
                         .font(.footnote).opacity(0.7)
@@ -125,53 +132,52 @@ struct ContentView: View {
                 .background(ink, in: RoundedRectangle(cornerRadius: 28))
             }
             .buttonStyle(.plain)
-        }
-    }
 
-    private func wordList(_ list: [Word]) -> some View {
-        // Lazy: satırlar ekrana gelince kurulur, uzun listede akıcı kalır.
-        LazyVStack(spacing: 0) {
-            ForEach(list) { word in
-                NavigationLink {
-                    WordView(word: word)
-                } label: {
-                    HStack {
-                        Text(word.englishWord).fontWeight(.semibold)
-                        Spacer()
-                        Text(word.turkishMeaning).foregroundStyle(.secondary)
-                    }
-                    .frame(minHeight: 50)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                if word.id != list.last?.id { Divider() }
+            LearnButton(word: word)
+        } else if slot != nil {
+            levelDone
+        }
+
+        // Kelime değiştiyse son öğrenileni geri alma satırı.
+        if let last = store.lastLearned, last.id != slot?.wordID, store.canUndo(last) {
+            HStack {
+                Text("\(last.englishWord) öğrenildi").foregroundStyle(.secondary)
+                Spacer()
+                Button("Geri al") { store.showAgain(last) }
+                    .frame(minHeight: 44)
             }
         }
-        .padding(.horizontal, 18)
-        .background(cardColor, in: RoundedRectangle(cornerRadius: 20))
     }
 
-    private func listScreen(_ title: String, _ list: [Word]) -> some View {
+    private var levelDone: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Bu seviye tamamlandı").font(.title2.bold())
+            Text("\(Planner.level.rawValue) kelimelerinin hepsini öğrendin. Ayarlar'dan başka bir seviye seçebilir veya arşivden kelimeleri yeniden gösterebilirsin.")
+                .foregroundStyle(.secondary)
+            Button("Seviye seç") { showSettings = true }
+                .buttonStyle(.borderedProminent)
+        }
+        .card()
+    }
+
+    private var tomorrowScreen: some View {
         ScrollView {
-            wordList(list).padding(20)
+            if words(forDayOffset: 1).isEmpty {
+                Text("Yarın için öğrenilecek kelime kalmadı.")
+                    .foregroundStyle(.secondary)
+                    .padding(20)
+            } else {
+                WordList(words: words(forDayOffset: 1)).padding(20)
+            }
         }
         .background(pageColor)
-        .navigationTitle(title)
+        .navigationTitle("Yarın")
     }
 
     private func words(forDayOffset offset: Int) -> [Word] {
         let day = Calendar.current.date(byAdding: .day, value: offset, to: Planner.wordDay(for: .now))!
-        let ids = plans.first { $0.day == day }?.wordIDs ?? []
-        return ids.compactMap { word($0) }
-    }
-
-    private func word(_ id: Int) -> Word? {
-        words.first { $0.id == id }
-    }
-
-    private func refresh() {
-        plans = Planner.refresh(words: words)
-        WidgetCenter.shared.reloadAllTimelines()
+        let ids = store.plans.first { $0.day == day }?.wordIDs ?? []
+        return ids.compactMap { store.word($0) }
     }
 }
 
@@ -203,6 +209,8 @@ struct WordView: View {
                 }
                 .buttonStyle(.borderedProminent)
 
+                LearnButton(word: word)
+
                 Text("Örnek cümleler").font(.headline)
                 example(word.exampleSentence1, word.exampleTranslation1)
                 example(word.exampleSentence2, word.exampleTranslation2)
@@ -229,5 +237,42 @@ struct WordView: View {
             .accessibilityLabel("Cümleyi dinle")
         }
         .card()
+    }
+}
+
+// MARK: - Öğrendim düğmesi
+
+struct LearnButton: View {
+    @Environment(WordStore.self) private var store
+    let word: Word
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let date = store.learned[word.id] {
+                Label("\(date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "tr_TR")))) tarihinde öğrenildi",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if store.canUndo(word) {
+                    button("Geri al", "arrow.uturn.backward") { store.showAgain(word) }
+                } else {
+                    button("Yeniden göster", "arrow.clockwise") { store.showAgain(word) }
+                    Text(word.cefrLevel == Planner.level
+                         ? "Kelime yarından itibaren günlük plana döner."
+                         : "Kelime, \(word.cefrLevel.rawValue) seviyesini seçtiğinde plana girebilir.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } else {
+                button("Öğrendim", "checkmark") { store.learn(word) }
+            }
+        }
+    }
+
+    private func button(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .fontWeight(.semibold)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
     }
 }

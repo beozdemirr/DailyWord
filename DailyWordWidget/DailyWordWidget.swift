@@ -31,7 +31,10 @@ struct Provider: TimelineProvider {
         let upcoming = slots.filter { $0.date > now }.prefix(15)
 
         let result = (Array([current].compactMap { $0 }) + upcoming).compactMap { slot -> WordEntry? in
-            guard let word = words.first(where: { $0.id == slot.wordID }) else { return nil }
+            guard let id = slot.wordID else {
+                return WordEntry(date: slot.date, word: "Tebrikler", meaning: "Bu seviye tamamlandı")
+            }
+            guard let word = words.first(where: { $0.id == id }) else { return nil }
             return WordEntry(
                 date: slot.date,
                 word: word.englishWord,
