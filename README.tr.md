@@ -6,15 +6,22 @@ Seviyene göre (A1–C2) her gün birkaç İngilizce kelime gösteren, ana ekran
 
 Kişisel bir öğrenme projesidir, App Store'da yer almaz. Arayüzü Türkçedir.
 
-| Bugün | Kelime | Çengel bulmaca | İstatistik | Widget |
-| --- | --- | --- | --- | --- |
-| <img src="docs/images/today.png" width="160" alt="Şu anki kelimeyi ve günün kelimelerini gösteren Bugün ekranı"> | <img src="docs/images/word.png" width="160" alt="Anlam, telaffuz ve örnek cümlelerin olduğu kelime ekranı"> | <img src="docs/images/crossword.png" width="160" alt="Türkçe ipuçlu, bir İngilizce kelimesi çözülmüş çengel bulmaca"> | <img src="docs/images/stats.png" width="160" alt="Seri ve haftalık grafiğin olduğu istatistik ekranı"> | <img src="docs/images/widget.png" width="160" alt="Ana ekranda orta boy widget"> |
-| <img src="docs/images/today-dark.png" width="160" alt="Şu anki kelimeyi ve günün kelimelerini gösteren Bugün ekranı, koyu tema"> | <img src="docs/images/word-dark.png" width="160" alt="Anlam, telaffuz ve örnek cümlelerin olduğu kelime ekranı, koyu tema"> | <img src="docs/images/crossword-dark.png" width="160" alt="Türkçe ipuçlu, bir İngilizce kelimesi çözülmüş çengel bulmaca, koyu tema"> | <img src="docs/images/stats-dark.png" width="160" alt="Seri ve haftalık grafiğin olduğu istatistik ekranı, koyu tema"> | <img src="docs/images/widget-dark.png" width="160" alt="Ana ekranda orta boy widget, koyu tema"> |
+| Bugün | Kelime | Çengel bulmaca | İstatistik |
+| --- | --- | --- | --- |
+| <img src="docs/images/today.png" width="160" alt="Şu anki kelimeyi ve günün kelimelerini gösteren Bugün ekranı"> | <img src="docs/images/word.png" width="160" alt="Anlam, telaffuz ve örnek cümlelerin olduğu kelime ekranı"> | <img src="docs/images/crossword.png" width="160" alt="Türkçe ipuçlu, bir İngilizce kelimesi çözülmüş çengel bulmaca"> | <img src="docs/images/stats.png" width="160" alt="Seri ve haftalık grafiğin olduğu istatistik ekranı"> |
+| <img src="docs/images/today-dark.png" width="160" alt="Şu anki kelimeyi ve günün kelimelerini gösteren Bugün ekranı, koyu tema"> | <img src="docs/images/word-dark.png" width="160" alt="Anlam, telaffuz ve örnek cümlelerin olduğu kelime ekranı, koyu tema"> | <img src="docs/images/crossword-dark.png" width="160" alt="Türkçe ipuçlu, bir İngilizce kelimesi çözülmüş çengel bulmaca, koyu tema"> | <img src="docs/images/stats-dark.png" width="160" alt="Seri ve haftalık grafiğin olduğu istatistik ekranı, koyu tema"> |
+
+Widget'lar:
+
+| Ana ekran | Ana ekran, koyu | Kilit ekranı |
+| --- | --- | --- |
+| <img src="docs/images/widget.png" width="160" alt="Ana ekranda orta boy widget"> | <img src="docs/images/widget-dark.png" width="160" alt="Ana ekranda orta boy widget, koyu tema"> | <img src="docs/images/lockscreen.png" width="160" alt="Kelimeyi ve anlamını gösteren dikdörtgen widget'lı kilit ekranı"> |
 
 ## Özellikler
 
 - **Günlük kelimeler:** Seçili seviyeden günde 1–10 kelime. Kelime, seçtiğin saatten başlayarak düzenli aralıklarla değişir.
-- **Widget'lar:** Ana ekranda küçük, orta ve büyük boy, kilit ekranında üç boy. Widget'a dokununca o kelime açılır.
+- **Ana ekran widget'ları:** Küçük, orta ve büyük boy. Dokununca o kelime açılır.
+- **Kilit ekranı widget'ları:** Dikdörtgen (kelime ve anlamı), dairesel (yalnızca kelime) ve satır içi (kelime ve anlamı tek satırda).
 - **Kelime detayı:** Türkçe anlam, IPA, sözcük türü, sesli telaffuz ve çevirisiyle iki örnek cümle.
 - **Seviye testi:** Başlangıç seviyesi öneren 18 soru.
 - **Aralıklı tekrar:** Öğrenildi olarak işaretlenen kelimeler 1, 3, 7, 14, 30 ve 60 gün arayla yeniden sorulur. Yanlış cevap kelimeyi 1 güne döndürür.

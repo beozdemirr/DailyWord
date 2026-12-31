@@ -6,15 +6,22 @@ An offline iPhone app that shows Turkish speakers a few English words each day a
 
 It is a personal learning project and is not on the App Store. The interface is in Turkish.
 
-| Today | Word | Crossword | Statistics | Widget |
-| --- | --- | --- | --- | --- |
-| <img src="docs/images/today.png" width="160" alt="Today screen with the current word and the day's word list"> | <img src="docs/images/word.png" width="160" alt="Word screen with meaning, pronunciation and example sentences"> | <img src="docs/images/crossword.png" width="160" alt="Crossword with Turkish clues and one solved English word"> | <img src="docs/images/stats.png" width="160" alt="Statistics screen with streak and weekly chart"> | <img src="docs/images/widget.png" width="160" alt="Medium widget on the Home Screen"> |
-| <img src="docs/images/today-dark.png" width="160" alt="Today screen with the current word and the day's word list, dark theme"> | <img src="docs/images/word-dark.png" width="160" alt="Word screen with meaning, pronunciation and example sentences, dark theme"> | <img src="docs/images/crossword-dark.png" width="160" alt="Crossword with Turkish clues and one solved English word, dark theme"> | <img src="docs/images/stats-dark.png" width="160" alt="Statistics screen with streak and weekly chart, dark theme"> | <img src="docs/images/widget-dark.png" width="160" alt="Medium widget on the Home Screen, dark theme"> |
+| Today | Word | Crossword | Statistics |
+| --- | --- | --- | --- |
+| <img src="docs/images/today.png" width="160" alt="Today screen with the current word and the day's word list"> | <img src="docs/images/word.png" width="160" alt="Word screen with meaning, pronunciation and example sentences"> | <img src="docs/images/crossword.png" width="160" alt="Crossword with Turkish clues and one solved English word"> | <img src="docs/images/stats.png" width="160" alt="Statistics screen with streak and weekly chart"> |
+| <img src="docs/images/today-dark.png" width="160" alt="Today screen with the current word and the day's word list, dark theme"> | <img src="docs/images/word-dark.png" width="160" alt="Word screen with meaning, pronunciation and example sentences, dark theme"> | <img src="docs/images/crossword-dark.png" width="160" alt="Crossword with Turkish clues and one solved English word, dark theme"> | <img src="docs/images/stats-dark.png" width="160" alt="Statistics screen with streak and weekly chart, dark theme"> |
+
+Widgets:
+
+| Home Screen | Home Screen, dark | Lock Screen |
+| --- | --- | --- |
+| <img src="docs/images/widget.png" width="160" alt="Medium widget on the Home Screen"> | <img src="docs/images/widget-dark.png" width="160" alt="Medium widget on the Home Screen, dark theme"> | <img src="docs/images/lockscreen.png" width="160" alt="Lock Screen with the rectangular widget showing a word and its meaning"> |
 
 ## Features
 
 - **Daily words:** 1–10 words a day from the selected level. The current word changes at regular intervals, starting at a time you choose.
-- **Widgets:** small, medium and large on the Home Screen, plus three Lock Screen sizes. Tapping a widget opens its word.
+- **Home Screen widgets:** small, medium and large. Tapping one opens its word.
+- **Lock Screen widgets:** rectangular (word and meaning), circular (word only) and inline (word and meaning on one line).
 - **Word details:** Turkish meaning, IPA, part of speech, spoken pronunciation and two translated example sentences.
 - **Placement test:** 18 questions that suggest a starting level.
 - **Spaced review:** words marked as learned come back after 1, 3, 7, 14, 30 and 60 days. A wrong answer moves the word back to 1 day.
