@@ -9,6 +9,7 @@ Kişisel bir öğrenme projesidir, App Store'da yer almaz. Arayüzü Türkçedir
 | Bugün | Kelime | Çengel bulmaca | İstatistik | Widget |
 | --- | --- | --- | --- | --- |
 | <img src="docs/images/today.png" width="160" alt="Şu anki kelimeyi ve günün kelimelerini gösteren Bugün ekranı"> | <img src="docs/images/word.png" width="160" alt="Anlam, telaffuz ve örnek cümlelerin olduğu kelime ekranı"> | <img src="docs/images/crossword.png" width="160" alt="Türkçe ipuçlu, bir İngilizce kelimesi çözülmüş çengel bulmaca"> | <img src="docs/images/stats.png" width="160" alt="Seri ve haftalık grafiğin olduğu istatistik ekranı"> | <img src="docs/images/widget.png" width="160" alt="Ana ekranda orta boy widget"> |
+| <img src="docs/images/today-dark.png" width="160" alt="Şu anki kelimeyi ve günün kelimelerini gösteren Bugün ekranı, koyu tema"> | <img src="docs/images/word-dark.png" width="160" alt="Anlam, telaffuz ve örnek cümlelerin olduğu kelime ekranı, koyu tema"> | <img src="docs/images/crossword-dark.png" width="160" alt="Türkçe ipuçlu, bir İngilizce kelimesi çözülmüş çengel bulmaca, koyu tema"> | <img src="docs/images/stats-dark.png" width="160" alt="Seri ve haftalık grafiğin olduğu istatistik ekranı, koyu tema"> | <img src="docs/images/widget-dark.png" width="160" alt="Ana ekranda orta boy widget, koyu tema"> |
 
 ## Özellikler
 

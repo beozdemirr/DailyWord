@@ -9,6 +9,7 @@ It is a personal learning project and is not on the App Store. The interface is 
 | Today | Word | Crossword | Statistics | Widget |
 | --- | --- | --- | --- | --- |
 | <img src="docs/images/today.png" width="160" alt="Today screen with the current word and the day's word list"> | <img src="docs/images/word.png" width="160" alt="Word screen with meaning, pronunciation and example sentences"> | <img src="docs/images/crossword.png" width="160" alt="Crossword with Turkish clues and one solved English word"> | <img src="docs/images/stats.png" width="160" alt="Statistics screen with streak and weekly chart"> | <img src="docs/images/widget.png" width="160" alt="Medium widget on the Home Screen"> |
+| <img src="docs/images/today-dark.png" width="160" alt="Today screen with the current word and the day's word list, dark theme"> | <img src="docs/images/word-dark.png" width="160" alt="Word screen with meaning, pronunciation and example sentences, dark theme"> | <img src="docs/images/crossword-dark.png" width="160" alt="Crossword with Turkish clues and one solved English word, dark theme"> | <img src="docs/images/stats-dark.png" width="160" alt="Statistics screen with streak and weekly chart, dark theme"> | <img src="docs/images/widget-dark.png" width="160" alt="Medium widget on the Home Screen, dark theme"> |
 
 ## Features
 
