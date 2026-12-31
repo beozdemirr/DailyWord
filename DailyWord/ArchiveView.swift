@@ -13,10 +13,11 @@ struct WordList: View {
                 NavigationLink(value: word) {
                     HStack {
                         Text(word.englishWord).fontWeight(.semibold)
-                        if store.isLearned(word) {
-                            Image(systemName: "checkmark.circle.fill")
+                        let status = store.status(word)
+                        if let icon = status.icon {
+                            Image(systemName: icon)
                                 .foregroundStyle(.secondary)
-                                .accessibilityLabel("Öğrenildi")
+                                .accessibilityLabel(status.rawValue)
                         }
                         Spacer()
                         Text(word.turkishMeaning).foregroundStyle(.secondary)
@@ -35,27 +36,20 @@ struct WordList: View {
 
 // MARK: - Kelime arşivi
 
-private enum StatusFilter: String, CaseIterable {
-    case all = "Hepsi", new = "Yeni", learned = "Öğrenildi"
-}
-
 struct ArchiveView: View {
     @Environment(WordStore.self) private var store
-    @State private var status = StatusFilter.all
+    @State private var status: WordStatus?    // nil: bütün durumlar
     @State private var level: CEFRLevel?      // nil: bütün seviyeler
 
     var body: some View {
         let list = filtered
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Picker("Durum", selection: $status) {
-                    ForEach(StatusFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-
                 HStack {
-                    Text("\(list.count) kelime")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Picker("Durum", selection: $status) {
+                        Text("Tüm durumlar").tag(WordStatus?.none)
+                        ForEach(WordStatus.allCases, id: \.self) { Text($0.rawValue).tag(WordStatus?.some($0)) }
+                    }
                     Spacer()
                     Picker("Seviye", selection: $level) {
                         Text("Tüm seviyeler").tag(CEFRLevel?.none)
@@ -63,8 +57,11 @@ struct ArchiveView: View {
                     }
                 }
 
+                Text("\(list.count) kelime")
+                    .font(.footnote).foregroundStyle(.secondary)
+
                 if list.isEmpty {
-                    Text(status == .learned ? "Henüz öğrenilen kelime yok." : "Bu filtrede kelime yok.")
+                    Text("Bu filtrede kelime yok.")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 120)
                 } else {
@@ -80,10 +77,12 @@ struct ArchiveView: View {
     private var filtered: [Word] {
         let list = store.words.filter { word in
             (level == nil || word.cefrLevel == level)
-                && (status == .all || (status == .learned) == store.isLearned(word))
+                && (status == nil || store.status(word) == status)
         }
-        guard status == .learned else { return list }
-        // Öğrenilenlerde en son öğrenilen üstte.
-        return list.sorted { (store.learned[$0.id] ?? .distantPast) > (store.learned[$1.id] ?? .distantPast) }
+        if status == nil || status == .new { return list }
+        // Öğrenilmiş kelimelerde en son öğrenilen üstte.
+        return list.sorted {
+            (store.learned[$0.id]?.learnedAt ?? .distantPast) > (store.learned[$1.id]?.learnedAt ?? .distantPast)
+        }
     }
 }

@@ -8,11 +8,66 @@ import WidgetKit
 final class WordProgress {
     @Attribute(.unique) var wordID: Int
     var learnedAt: Date
+    // Tekrar bilgisi. Varsayılan değerler eski kayıtların bozulmadan açılmasını sağlar.
+    var step: Int = 0              // ReviewRule.intervals içindeki sıra
+    var reviewedAt: Date? = nil    // son tekrar; nil: henüz tekrar edilmedi
+    var forgotten: Bool = false    // son tekrarda bilinemedi
 
     init(wordID: Int, learnedAt: Date) {
         self.wordID = wordID
         self.learnedAt = learnedAt
     }
+}
+
+// Verilen her tekrar cevabı; istatistikler (Aşama 6) bunu kullanacak.
+@Model
+final class ReviewLog {
+    var wordID: Int
+    var date: Date
+    var isCorrect: Bool
+
+    init(wordID: Int, date: Date, isCorrect: Bool) {
+        self.wordID = wordID
+        self.date = date
+        self.isCorrect = isCorrect
+    }
+}
+
+enum WordStatus: String, CaseIterable {
+    case new = "Yeni", learned = "Öğrenildi", known = "Biliniyor", forgotten = "Unutuldu"
+
+    var icon: String? {
+        switch self {
+        case .new: nil
+        case .learned: "checkmark.circle.fill"
+        case .known: "checkmark.seal.fill"
+        case .forgotten: "exclamationmark.circle"
+        }
+    }
+}
+
+enum ReviewRule {
+    static let intervals = [1, 3, 7, 14, 30, 60]   // gün
+    static let knownStep = 4                       // 30 günlük aralık
+}
+
+// Öğrenilmiş bir kelimenin ekranlarda kullanılan durumu.
+struct Learning {
+    let learnedAt: Date
+    let nextReview: Date   // kelime günü
+    let status: WordStatus
+
+    init(_ record: WordProgress) {
+        learnedAt = record.learnedAt
+        let days = ReviewRule.intervals[min(max(record.step, 0), ReviewRule.intervals.count - 1)]
+        let last = Planner.wordDay(for: record.reviewedAt ?? record.learnedAt)
+        nextReview = Calendar.current.date(byAdding: .day, value: days, to: last)!
+        status = record.forgotten ? .forgotten
+            : record.step >= ReviewRule.knownStep ? .known : .learned
+    }
+
+    // Kaçırılan tekrarlar kaybolmaz, bekler.
+    var isDue: Bool { nextReview <= Planner.wordDay(for: .now) }
 }
 
 // Kelimeler, plan ve öğrenme kayıtları; bütün ekranlar buradan okur.
@@ -21,7 +76,7 @@ final class WordProgress {
 final class WordStore {
     let words = WordRepository.load()
     private(set) var plans: [DayPlan] = []
-    private(set) var learned: [Int: Date] = [:]   // kelime id'si → öğrenme tarihi
+    private(set) var learned: [Int: Learning] = [:]   // kelime id'si → durumu
     private(set) var lastLearned: Word?           // Bugün ekranındaki "Geri al" satırı
 
     @ObservationIgnored private let container: ModelContainer
@@ -31,12 +86,10 @@ final class WordStore {
         do {
             // Kayıt uygulamanın kendi alanında durur; widget yalnızca planı okur.
             container = try ModelContainer(
-                for: WordProgress.self,
+                for: WordProgress.self, ReviewLog.self,
                 configurations: ModelConfiguration(groupContainer: .none)
             )
-            for record in try container.mainContext.fetch(FetchDescriptor<WordProgress>()) {
-                learned[record.wordID] = record.learnedAt
-            }
+            try loadLearned()
         } catch {
             // Boş kayıtla sürdürmek öğrenilenleri plana geri sokardı.
             fatalError("Öğrenme kayıtları açılamadı: \(error)")
@@ -51,6 +104,17 @@ final class WordStore {
         learned[word.id] != nil
     }
 
+    func status(_ word: Word) -> WordStatus {
+        learned[word.id]?.status ?? .new
+    }
+
+    // Tekrar zamanı gelen kelimeler, en çok bekleyen önce.
+    var dueWords: [Word] {
+        learned.filter { $0.value.isDue }
+            .sorted { ($0.value.nextReview, $0.key) < ($1.value.nextReview, $1.key) }
+            .compactMap { word($0.key) }
+    }
+
     // Kelime bugünkü saat dilimine geri konabilir mi?
     func canUndo(_ word: Word) -> Bool {
         isLearned(word) && Planner.isInToday(word.id, plans: plans)
@@ -58,16 +122,18 @@ final class WordStore {
 
     // Planı tamamlar ve widget'ı yeniler.
     func refresh() {
+        // Değişim saati ayarı tekrar günlerini de etkiler.
+        do { try loadLearned() } catch { print("Öğrenme kayıtları okunamadı: \(error)") }
         plans = Planner.refresh(words: words, learned: Set(learned.keys))
         WidgetCenter.shared.reloadAllTimelines()
     }
 
     func learn(_ word: Word) {
         guard !isLearned(word) else { return }
-        let now = Date.now
-        context.insert(WordProgress(wordID: word.id, learnedAt: now))
+        let record = WordProgress(wordID: word.id, learnedAt: .now)
+        context.insert(record)
         guard save() else { return }
-        learned[word.id] = now
+        learned[word.id] = Learning(record)
         lastLearned = word
         refresh()
     }
@@ -93,6 +159,36 @@ final class WordStore {
             plans = Planner.showSoon(id)
             WidgetCenter.shared.reloadAllTimelines()
         }
+    }
+
+    // Tekrar cevabı: bilinen kelime sonraki aralığa geçer, bilinemeyen 1 güne döner.
+    // Kayıt yazılamazsa false.
+    func answer(_ word: Word, isCorrect: Bool) -> Bool {
+        let id = word.id
+        let now = Date.now
+        do {
+            let records = FetchDescriptor<WordProgress>(predicate: #Predicate { $0.wordID == id })
+            // Kelime bu arada "Yeniden göster" ile çıkarıldıysa kaydedilecek bir şey yok.
+            guard let record = try context.fetch(records).first else { return true }
+            record.step = isCorrect ? min(record.step + 1, ReviewRule.intervals.count - 1) : 0
+            record.forgotten = !isCorrect
+            record.reviewedAt = now
+            context.insert(ReviewLog(wordID: id, date: now, isCorrect: isCorrect))
+            guard save() else { return false }
+            learned[id] = Learning(record)
+            return true
+        } catch {
+            print("Öğrenme kaydı okunamadı: \(error)")
+            return false
+        }
+    }
+
+    private func loadLearned() throws {
+        var result: [Int: Learning] = [:]
+        for record in try context.fetch(FetchDescriptor<WordProgress>()) {
+            result[record.wordID] = Learning(record)
+        }
+        learned = result
     }
 
     private func save() -> Bool {

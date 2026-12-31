@@ -29,7 +29,7 @@ private let ink = Color(red: 0.08, green: 0.09, blue: 0.11)
 let pageColor = Color(.systemGroupedBackground)
 let cardColor = Color(.secondarySystemGroupedBackground)
 
-private extension View {
+extension View {
     func card() -> some View {
         padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,7 +41,7 @@ private extension View {
 
 // Bugün ekranından açılan listeler.
 private enum Screen: Hashable {
-    case tomorrow, archive
+    case tomorrow, archive, review
 }
 
 struct ContentView: View {
@@ -63,6 +63,8 @@ struct ContentView: View {
 
                     hero
 
+                    reviewRow
+
                     if !words(forDayOffset: 0).isEmpty {
                         Text("Günün kelimeleri").font(.headline)
                         WordList(words: words(forDayOffset: 0))
@@ -83,6 +85,7 @@ struct ContentView: View {
                 switch screen {
                 case .tomorrow: tomorrowScreen
                 case .archive: ArchiveView()
+                case .review: ReviewView()
                 }
             }
             .navigationDestination(item: $linkedWord) { WordView(word: $0) }
@@ -146,6 +149,25 @@ struct ContentView: View {
                 Button("Geri al") { store.showAgain(last) }
                     .frame(minHeight: 44)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var reviewRow: some View {
+        let count = store.dueWords.count
+        if count > 0 {
+            NavigationLink(value: Screen.review) {
+                HStack {
+                    Label("Bugün tekrar", systemImage: "arrow.triangle.2.circlepath")
+                        .fontWeight(.semibold)
+                    Spacer()
+                    Text("\(count) kelime").foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                .card()
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -248,23 +270,30 @@ struct LearnButton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let date = store.learned[word.id] {
-                Label("\(date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "tr_TR")))) tarihinde öğrenildi",
-                      systemImage: "checkmark.circle.fill")
-                    .font(.footnote).foregroundStyle(.secondary)
+            if let learning = store.learned[word.id] {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(learning.status.rawValue, systemImage: learning.status.icon ?? "circle")
+                    Text("Öğrenme tarihi: \(dateText(learning.learnedAt))")
+                    Text("Sonraki tekrar: \(learning.isDue ? "bugün" : dateText(learning.nextReview))")
+                }
+                .font(.footnote).foregroundStyle(.secondary)
                 if store.canUndo(word) {
                     button("Geri al", "arrow.uturn.backward") { store.showAgain(word) }
                 } else {
                     button("Yeniden göster", "arrow.clockwise") { store.showAgain(word) }
                     Text(word.cefrLevel == Planner.level
-                         ? "Kelime yarından itibaren günlük plana döner."
-                         : "Kelime, \(word.cefrLevel.rawValue) seviyesini seçtiğinde plana girebilir.")
+                         ? "Kelime yarından itibaren günlük plana döner, tekrar ilerlemesi sıfırlanır."
+                         : "Kelime, \(word.cefrLevel.rawValue) seviyesini seçtiğinde plana girebilir. Tekrar ilerlemesi sıfırlanır.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             } else {
                 button("Öğrendim", "checkmark") { store.learn(word) }
             }
         }
+    }
+
+    private func dateText(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "tr_TR")))
     }
 
     private func button(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
