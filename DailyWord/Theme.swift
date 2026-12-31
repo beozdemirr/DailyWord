@@ -19,6 +19,7 @@ enum Theme {
     static let page = Color(light: 0xFFFFFF, dark: 0x121118)
     static let row = Color(light: 0xEEEDFE, dark: 0x26243A)
     static let ink = Color(light: 0x26215C, dark: 0xFFFFFF)
+    static let gameBar = Color(light: 0xD85A30, dark: 0xF5C4B3)   // açık zeminde okunan turuncu
     static let correct = Color(light: 0x9FE1CB, dark: 0x085041)
     static let correctInk = Color(light: 0x04342C, dark: 0xE1F5EE)
     static let wrong = Color(light: 0xF7C1C1, dark: 0x791F1F)

@@ -19,7 +19,20 @@ final class WordProgress {
     }
 }
 
-// Verilen her tekrar cevabı; istatistikler (Aşama 6) bunu kullanacak.
+// Kelimenin öğrenildiği gün. "Yeniden göster" WordProgress'i siler, bunu silmez;
+// böylece geçmiş günlerin grafiği ve seri değişmez.
+@Model
+final class LearnLog {
+    var wordID: Int
+    var date: Date
+
+    init(wordID: Int, date: Date) {
+        self.wordID = wordID
+        self.date = date
+    }
+}
+
+// Verilen her tekrar cevabı; istatistikler bunu kullanır.
 @Model
 final class ReviewLog {
     var wordID: Int
@@ -33,7 +46,7 @@ final class ReviewLog {
     }
 }
 
-// Bitirilen her oyunun sonucu; istatistikler (Aşama 6) bunu kullanacak.
+// Bitirilen her oyunun sonucu; istatistikler bunu kullanır.
 @Model
 final class GameResult {
     var game: String       // GameKind
@@ -97,6 +110,7 @@ final class WordStore {
     let words = WordRepository.load()
     private(set) var plans: [DayPlan] = []
     private(set) var learned: [Int: Learning] = [:]   // kelime id'si → durumu
+    private(set) var stats = Stats()
     private(set) var lastLearned: Word?           // Bugün ekranındaki "Geri al" satırı
 
     @ObservationIgnored private let container: ModelContainer
@@ -106,10 +120,11 @@ final class WordStore {
         do {
             // Kayıt uygulamanın kendi alanında durur; widget yalnızca planı okur.
             container = try ModelContainer(
-                for: WordProgress.self, ReviewLog.self, GameResult.self,
+                for: WordProgress.self, ReviewLog.self, GameResult.self, LearnLog.self,
                 configurations: ModelConfiguration(groupContainer: .none)
             )
             try loadLearned()
+            try addMissingLearnLogs()
         } catch {
             // Boş kayıtla sürdürmek öğrenilenleri plana geri sokardı.
             fatalError("Öğrenme kayıtları açılamadı: \(error)")
@@ -153,12 +168,14 @@ final class WordStore {
         do { try loadLearned() } catch { print("Öğrenme kayıtları okunamadı: \(error)") }
         plans = Planner.refresh(words: words, learned: Set(learned.keys))
         WidgetCenter.shared.reloadAllTimelines()
+        loadStats()
     }
 
     func learn(_ word: Word) {
         guard !isLearned(word) else { return }
         let record = WordProgress(wordID: word.id, learnedAt: .now)
         context.insert(record)
+        context.insert(LearnLog(wordID: word.id, date: record.learnedAt))
         guard save() else { return }
         learned[word.id] = Learning(record)
         lastLearned = word
@@ -171,6 +188,12 @@ final class WordStore {
         do {
             let records = FetchDescriptor<WordProgress>(predicate: #Predicate { $0.wordID == id })
             for record in try context.fetch(records) { context.delete(record) }
+            // Aynı gün geri alınan öğrenme istatistikte sayılmaz.
+            let logs = FetchDescriptor<LearnLog>(predicate: #Predicate { $0.wordID == id })
+            let today = Planner.wordDay(for: .now)
+            for log in try context.fetch(logs) where Planner.wordDay(for: log.date) == today {
+                context.delete(log)
+            }
         } catch {
             print("Öğrenme kaydı okunamadı: \(error)")
             return
@@ -203,6 +226,7 @@ final class WordStore {
             context.insert(ReviewLog(wordID: id, date: now, isCorrect: isCorrect))
             guard save() else { return false }
             learned[id] = Learning(record)
+            loadStats()
             return true
         } catch {
             print("Öğrenme kaydı okunamadı: \(error)")
@@ -229,7 +253,26 @@ final class WordStore {
     func saveGame(_ kind: GameKind, source: GameSource, correct: Int, total: Int, points: Int) {
         context.insert(GameResult(game: kind.rawValue, source: source.rawValue,
                                   correct: correct, total: total, points: points, date: .now))
-        _ = save()
+        if save() { loadStats() }
+    }
+
+    private func loadStats() {
+        do {
+            stats = Stats(learnDates: try context.fetch(FetchDescriptor<LearnLog>()).map(\.date),
+                          reviewDates: try context.fetch(FetchDescriptor<ReviewLog>()).map(\.date),
+                          results: try context.fetch(FetchDescriptor<GameResult>()))
+        } catch {
+            print("İstatistikler okunamadı: \(error)")
+        }
+    }
+
+    // LearnLog'dan önce öğrenilen kelimelerin gününü tamamlar.
+    private func addMissingLearnLogs() throws {
+        let logged = Set(try context.fetch(FetchDescriptor<LearnLog>()).map(\.wordID))
+        for (id, learning) in learned where !logged.contains(id) {
+            context.insert(LearnLog(wordID: id, date: learning.learnedAt))
+        }
+        try context.save()
     }
 
     private func loadLearned() throws {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppTab: Hashable {
-    case today, games, archive
+    case today, games, archive, stats
 }
 
 // Sekmeler, ayarlar, ilk seviye testi ve widget bağlantısı.
@@ -36,6 +36,10 @@ struct ContentView: View {
             }
             .tabItem { Label("Arşiv", systemImage: "books.vertical.fill") }
             .tag(AppTab.archive)
+
+            NavigationStack { StatsView() }
+                .tabItem { Label("İstatistik", systemImage: "chart.bar.fill") }
+                .tag(AppTab.stats)
         }
         .onOpenURL { url in
             // dailyword://word/42
@@ -80,6 +84,7 @@ struct TodayView: View {
                     Text(Date.now.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(Locale(identifier: "tr_TR"))))
                         .foregroundStyle(.secondary)
                     Spacer()
+                    if store.stats.streak > 0 { streakButton }
                     Badge(text: Planner.level.rawValue)
                 }
 
@@ -117,6 +122,19 @@ struct TodayView: View {
             Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
                 .accessibilityLabel("Ayarlar")
         }
+    }
+
+    // Bugün henüz bir şey yapılmadıysa alev soluk görünür.
+    private var streakButton: some View {
+        Button { tab = .stats } label: {
+            Label("\(store.stats.streak) gün", systemImage: "flame.fill")
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(store.stats.isActiveToday ? Theme.gameBar : .secondary)
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(store.stats.streak) günlük seri, istatistikleri aç")
     }
 
     @ViewBuilder
