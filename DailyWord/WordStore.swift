@@ -120,6 +120,13 @@ final class WordStore {
         words.first { $0.id == id }
     }
 
+    // 0: bugün, 1: yarın
+    func words(forDayOffset offset: Int) -> [Word] {
+        let day = Calendar.current.date(byAdding: .day, value: offset, to: Planner.wordDay(for: .now))!
+        let ids = plans.first { $0.day == day }?.wordIDs ?? []
+        return ids.compactMap { word($0) }
+    }
+
     func isLearned(_ word: Word) -> Bool {
         learned[word.id] != nil
     }

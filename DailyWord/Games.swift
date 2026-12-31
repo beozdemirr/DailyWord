@@ -139,20 +139,26 @@ struct GamesView: View {
                 ForEach(GameKind.allCases) { kind in
                     Button { activeGame = kind } label: {
                         HStack(spacing: 16) {
-                            Image(systemName: kind.icon).font(.title2).frame(width: 32)
+                            Image(systemName: kind.icon)
+                                .font(.title.bold())
+                                .foregroundStyle(Theme.game)
+                                .frame(width: 64, height: 64)
+                                .background(Theme.gameInk, in: RoundedRectangle(cornerRadius: 18))
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(kind.title).font(.headline)
-                                Text(kind.detail).font(.subheadline).foregroundStyle(.secondary)
+                                Text(kind.title).font(.title3.bold())
+                                Text(kind.detail).font(.subheadline)
                             }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
                         }
-                        .card()
+                        .panel(Theme.game, ink: Theme.gameInk)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(20)
         }
-        .background(pageColor)
+        .background(Theme.page)
         .navigationTitle("Oyunlar")
         .fullScreenCover(item: $activeGame) { GameView(kind: $0, source: source) }
     }
@@ -193,7 +199,13 @@ struct GameView: View {
                     .padding(20)
                 }
             }
-            .background(pageColor)
+            .background(Theme.page)
+            .overlay {
+                // Hatasız oyunda kutlama
+                if let session, session.isFinished, session.missed.isEmpty, !session.words.isEmpty {
+                    ConfettiView().id(ObjectIdentifier(session))
+                }
+            }
             .navigationTitle(kind.title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Word.self) { WordView(word: $0) }
@@ -220,18 +232,16 @@ struct GameView: View {
 
     private func result(_ session: GameSession) -> some View {
         VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Oyun bitti").font(.headline)
-                Text("\(session.points) puan").font(.system(size: 46, weight: .bold))
+            VStack(spacing: 10) {
+                ScoreRing(points: session.points)
+                Text(praise(session.percent)).font(.title2.bold()).padding(.top, 8)
                 Text(verbatim: "Başarı %\(session.percent) · \(session.correctCount) / \(session.words.count) doğru")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.brandSoft)
             }
-            .card()
+            .panel(Theme.brand, ink: .white)
 
-            if session.missed.isEmpty {
-                Text("Hiç yanlışın yok, tebrikler!")
-            } else {
-                Text("Yanlış yaptıkların").font(.headline)
+            if !session.missed.isEmpty {
+                Text("Yanlış yaptıkların").font(.title3.bold())
                 WordList(words: session.missed)
                 if session.missed.contains(where: { store.isLearned($0) }) {
                     Text("Bunlardan öğrenmiş oldukların yarın \"Bugün tekrar\"da sorulacak.")
@@ -239,26 +249,82 @@ struct GameView: View {
                 }
             }
 
-            GameButton(title: "Tekrar oyna", action: start)
+            Button("Tekrar oyna", action: start).buttonStyle(.filled)
         }
+    }
+
+    private func praise(_ percent: Int) -> String {
+        switch percent {
+        case 100: "Hatasız, tebrikler!"
+        case 60...: "Çok iyi!"
+        default: "Tekrar ettikçe oturacak"
+        }
+    }
+}
+
+// Dolarak açılan puan halkası
+private struct ScoreRing: View {
+    let points: Int       // 0–100
+    @State private var progress = 0.0
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.brandDeep, lineWidth: 16)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(Theme.badge, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(points > 0 ? 1 : 0)
+            VStack(spacing: 0) {
+                Text("\(points)").font(.system(size: 52, weight: .bold, design: .rounded))
+                Text("puan").foregroundStyle(Theme.brandSoft)
+            }
+        }
+        .frame(width: 168, height: 168)
+        .padding(8)
+        .accessibilityElement(children: .combine)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.9)) { progress = Double(points) / 100 }
+        }
+    }
+}
+
+// Yukarıdan bir kez dökülen renkli parçalar
+private struct ConfettiView: View {
+    private struct Piece: Identifiable {
+        let id: Int
+        let x = CGFloat.random(in: 0...1)
+        let delay = Double.random(in: 0...0.7)
+        let duration = Double.random(in: 1.6...2.8)
+        let spin = Double.random(in: 180...900)
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pieces = (0..<50).map { Piece(id: $0) }
+    @State private var isFalling = false
+    private let colors = [Theme.badge, Theme.review, Theme.game, Theme.tint]
+
+    var body: some View {
+        GeometryReader { area in
+            if !reduceMotion {
+                ForEach(pieces) { piece in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(colors[piece.id % colors.count])
+                        .frame(width: 9, height: 15)
+                        .rotationEffect(.degrees(isFalling ? piece.spin : 0))
+                        .position(x: piece.x * area.size.width,
+                                  y: isFalling ? area.size.height + 200 : -200)
+                        .animation(.easeIn(duration: piece.duration).delay(piece.delay), value: isFalling)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { isFalling = true }
     }
 }
 
 // MARK: - Ortak parçalar
-
-struct GameButton: View {
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .fontWeight(.semibold)
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.borderedProminent)
-    }
-}
 
 // Seçenek kutusu. Doğru ve yanlış, renkten ayrı olarak simgeyle de belli olur.
 struct GameTile: View {
@@ -285,21 +351,31 @@ struct GameTile: View {
             }
             .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 14))
-            .background(cardColor, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(color, lineWidth: 2))
+            .foregroundStyle(ink)
+            .background(fill, in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
+            .scaleEffect(look == .selected ? 1.03 : look == .wrong ? 0.97 : 1)
+            .animation(.snappy(duration: 0.25), value: look)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(look == .selected ? .isSelected : [])
     }
 
-    private var color: Color {
+    private var fill: Color {
         switch look {
-        case .normal: .clear
-        case .selected: accent
-        case .correct: .green
-        case .wrong: .red
+        case .normal: Theme.row
+        case .selected: Theme.brand
+        case .correct: Theme.correct
+        case .wrong: Theme.wrong
+        }
+    }
+
+    private var ink: Color {
+        switch look {
+        case .normal: Theme.ink
+        case .selected: .white
+        case .correct: Theme.correctInk
+        case .wrong: Theme.wrongInk
         }
     }
 }

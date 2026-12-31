@@ -127,14 +127,18 @@ struct PlacementTestView: View {
             .frame(maxWidth: .infinity, minHeight: 44)
         }
         .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.page)
     }
 
     @ViewBuilder
     private func question(_ q: Question) -> some View {
-        Text("Soru \(index + 1) / \(questions.count)").foregroundStyle(.secondary)
-        ProgressView(value: Double(index), total: Double(questions.count))
-        Text("Bu kelimenin anlamı nedir?").padding(.top, 24)
-        Text(q.word).font(.system(size: 42, weight: .bold))
+        ProgressBar(value: index, total: questions.count)
+        VStack(spacing: 8) {
+            Text("Bu kelimenin anlamı nedir?").foregroundStyle(Theme.brandSoft)
+            BigWord(text: q.word)
+        }
+        .panel(Theme.brand, ink: .white)
         ForEach(q.options, id: \.self) { option in
             choice(option) { answer(option == q.answer) }
         }
@@ -143,15 +147,18 @@ struct PlacementTestView: View {
 
     private func choice(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            Text(title).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.soft)
     }
 
     @ViewBuilder
     private var resultView: some View {
-        Text("Tahminî seviyen").font(.headline)
-        Text(result).font(.system(size: 72, weight: .bold))
+        VStack(spacing: 4) {
+            Text("Tahminî seviyen").foregroundStyle(Theme.brandSoft)
+            Text(result).font(.system(size: 72, weight: .bold, design: .rounded))
+        }
+        .panel(Theme.brand, ink: .white)
         Text("Bu resmî bir dil yeterlilik sonucu değildir. İstersen değiştirebilirsin.")
             .foregroundStyle(.secondary)
         Picker("Seviye", selection: $result) {
@@ -159,7 +166,7 @@ struct PlacementTestView: View {
         }
         .pickerStyle(.segmented)
         Button("Bu seviyeyle başla") { finish() }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.filled)
     }
 
     private func answer(_ isCorrect: Bool) {

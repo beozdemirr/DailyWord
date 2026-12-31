@@ -11,107 +11,153 @@ struct ReviewView: View {
     @State private var correctCount = 0
 
     var body: some View {
-        ScrollView {
+        VStack(spacing: 20) {
             if let queue {
                 if index < queue.count {
-                    card(queue[index], total: queue.count)
+                    ProgressBar(value: index, total: queue.count)
+                    FlipCard(word: queue[index], revealed: revealed) { revealed.toggle() }
+                        .id(index)   // yeni kart her zaman ön yüzüyle gelir
+                        .transition(.opacity)
+                    buttons(queue[index])
                 } else {
                     summary(total: queue.count)
                 }
             }
         }
-        .background(pageColor)
-        .safeAreaInset(edge: .bottom) {
-            if let queue, index < queue.count {
-                buttons(queue[index])
-                    .padding(20)
-                    .background(pageColor)
-            }
-        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.page)
         .navigationTitle("Bugün tekrar")
         .navigationBarTitleDisplayMode(.inline)
+        .sensoryFeedback(.selection, trigger: revealed)
         .onAppear {
             if queue == nil { queue = store.dueWords }
         }
-    }
-
-    private func card(_ word: Word, total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("\(index + 1) / \(total)")
-                .font(.footnote).foregroundStyle(.secondary)
-            ProgressView(value: Double(index), total: Double(total))
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(word.englishWord)
-                    .font(.system(size: 46, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text("\(word.ipa) · \(word.partOfSpeech)").foregroundStyle(.secondary)
-            }
-
-            Button {
-                Speaker.shared.speak(word.englishWord)
-            } label: {
-                Label("Telaffuzu dinle", systemImage: "speaker.wave.2.fill")
-                    .frame(minHeight: 44)
-            }
-
-            if revealed {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(word.turkishMeaning).font(.title)
-                    Text(word.exampleSentence1).font(.title3)
-                    Text(word.exampleTranslation1)
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                .card()
-            } else {
-                Text("Anlamını hatırlıyor musun?").foregroundStyle(.secondary)
-            }
-        }
-        .padding(20)
     }
 
     @ViewBuilder
     private func buttons(_ word: Word) -> some View {
         if revealed {
             HStack(spacing: 12) {
-                Button { answer(word, isCorrect: false) } label: { buttonText("Bilemedim") }
-                    .buttonStyle(.bordered)
-                Button { answer(word, isCorrect: true) } label: { buttonText("Bildim") }
-                    .buttonStyle(.borderedProminent)
+                Button("Bilemedim") { answer(word, isCorrect: false) }
+                    .buttonStyle(.soft)
+                Button("Bildim") { answer(word, isCorrect: true) }
+                    .buttonStyle(.filled)
             }
         } else {
-            Button { revealed = true } label: { buttonText("Cevabı göster") }
-                .buttonStyle(.borderedProminent)
+            Button("Cevabı göster") { revealed = true }
+                .buttonStyle(.filled)
         }
-    }
-
-    private func buttonText(_ title: String) -> some View {
-        Text(title)
-            .fontWeight(.semibold)
-            .frame(maxWidth: .infinity, minHeight: 44)
     }
 
     private func summary(total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Tekrar bitti").font(.title2.bold())
+        VStack(spacing: 14) {
+            Image(systemName: "checkmark.seal.fill").font(.system(size: 52))
+            Text("Tekrar bitti").font(.title.bold())
             Text("Tekrar edilen: \(total) · Bilinen: \(correctCount)")
             if correctCount < total {
                 Text("Bilemediğin kelimeler yarın yeniden sorulacak.")
-                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
-            Button { dismiss() } label: { buttonText("Bugüne dön") }
-                .buttonStyle(.borderedProminent)
+            Button("Bugüne dön") { dismiss() }
+                .buttonStyle(.filled)
+                .padding(.top, 8)
         }
-        .card()
-        .padding(20)
+        .panel(Theme.review, ink: Theme.reviewInk)
     }
 
     private func answer(_ word: Word, isCorrect: Bool) {
         // Cevap kaydedilemediyse aynı kelimede kal.
         guard store.answer(word, isCorrect: isCorrect) else { return }
         if isCorrect { correctCount += 1 }
-        revealed = false
-        index += 1
+        withAnimation(.easeInOut(duration: 0.25)) {
+            revealed = false
+            index += 1
+        }
+    }
+}
+
+// Ön yüzde İngilizcesi, arka yüzde anlamı olan kart.
+private struct FlipCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let word: Word
+    let revealed: Bool
+    let flip: () -> Void
+
+    var body: some View {
+        ZStack {
+            side {
+                BigWord(text: word.englishWord)
+                Text("\(word.ipa) · \(word.partOfSpeech)")
+                Button { Speaker.shared.speak(word.englishWord) } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.title2)
+                        .frame(width: 56, height: 56)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Telaffuzu dinle")
+                Label("Çevirmek için dokun", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.footnote)
+            }
+            .modifier(FlipSide(angle: revealed ? 180 : 0, rotates: !reduceMotion))
+            .accessibilityHidden(revealed)
+
+            side {
+                Text(word.turkishMeaning)
+                    .font(.system(.largeTitle, design: .rounded).bold())
+                    .minimumScaleFactor(0.6)
+                Text(word.exampleSentence1).font(.title3).padding(.top, 12)
+                Text(word.exampleTranslation1).font(.subheadline)
+            }
+            .modifier(FlipSide(angle: revealed ? 0 : -180, rotates: !reduceMotion))
+            .accessibilityHidden(!revealed)
+        }
+        .animation(.easeInOut(duration: 0.45), value: revealed)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: flip)
+    }
+
+    private func side<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 10, content: content)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(Theme.reviewInk)
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.review, in: RoundedRectangle(cornerRadius: 28))
+    }
+}
+
+// Kartın bir yüzü: yalnızca kullanıcıya dönükken görünür.
+private struct FlipSide: ViewModifier, Animatable {
+    var angle: Double
+    let rotates: Bool     // "Hareketi Azalt" açıksa dönmeden değişir
+
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(rotates ? angle : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
+            .opacity(abs(angle) < 90 ? 1 : 0)
+            .allowsHitTesting(abs(angle) < 90)
+    }
+}
+
+// Tekrar ve oyunlarda kaçıncı kelimede olunduğu
+struct ProgressBar: View {
+    let value: Int
+    let total: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ProgressView(value: Double(value), total: Double(max(total, 1)))
+                .scaleEffect(y: 2)
+                .animation(.easeInOut, value: value)
+            Text("\(min(value + 1, total)) / \(total)")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
     }
 }

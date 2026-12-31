@@ -19,24 +19,22 @@ struct MeaningGame: View {
         .onAppear {
             if options.isEmpty { loadOptions() }
         }
+        .sensoryFeedback(trigger: selectedID) { _, selected in
+            guard let selected else { return nil }
+            return selected == session.words[index].id ? .success : .error
+        }
     }
 
     @ViewBuilder
     private func question(_ word: Word) -> some View {
-        HStack {
-            Text("Soru \(index + 1) / \(session.words.count)")
-            Spacer()
-            Text("\(session.points) puan")
-        }
-        .font(.footnote).foregroundStyle(.secondary)
-        ProgressView(value: Double(index), total: Double(session.words.count))
+        ProgressBar(value: index, total: session.words.count)
 
-        Text(word.englishWord)
-            .font(.system(size: 42, weight: .bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .padding(.top, 12)
-        Text("\(word.ipa) · \(word.partOfSpeech)").foregroundStyle(.secondary)
+        VStack(spacing: 8) {
+            BigWord(text: word.englishWord)
+            Text("\(word.ipa) · \(word.partOfSpeech)")
+        }
+        .padding(.vertical, 12)
+        .panel(Theme.game, ink: Theme.gameInk)
 
         ForEach(options) { option in
             GameTile(text: option.turkishMeaning, look: look(option, answer: word)) {
@@ -47,7 +45,8 @@ struct MeaningGame: View {
         }
 
         if selectedID != nil {
-            GameButton(title: index + 1 < session.words.count ? "Devam" : "Sonucu gör", action: next)
+            Button(index + 1 < session.words.count ? "Devam" : "Sonucu gör", action: next)
+                .buttonStyle(.filled)
         }
     }
 

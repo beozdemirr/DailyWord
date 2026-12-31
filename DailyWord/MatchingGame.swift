@@ -14,15 +14,11 @@ struct MatchingGame: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("\(matched.count) / \(left.count) eşleşti")
-                Spacer()
-                Text("\(session.points) puan")
+            VStack(spacing: 6) {
+                Text("\(matched.count) / \(left.count) eşleşti").font(.title2.bold())
+                Text(isWrong ? "Eşleşmedi, tekrar dene." : "Bir kelimeye, sonra anlamına dokun.")
             }
-            .font(.footnote).foregroundStyle(.secondary)
-
-            Text(isWrong ? "Eşleşmedi, tekrar dene." : "Bir kelimeye, sonra anlamına dokun.")
-                .foregroundStyle(.secondary)
+            .panel(Theme.game, ink: Theme.gameInk)
 
             // Satır satır dizilir; iki sütunun kutuları aynı boyda kalır.
             ForEach(Array(zip(left, right).enumerated()), id: \.offset) { _, pair in
@@ -37,7 +33,7 @@ struct MatchingGame: View {
             }
 
             if !left.isEmpty, matched.count == left.count {
-                GameButton(title: "Sonucu gör", action: finish)
+                Button("Sonucu gör", action: finish).buttonStyle(.filled)
             }
         }
         .onAppear {
@@ -45,6 +41,8 @@ struct MatchingGame: View {
             left = session.words
             right = session.words.shuffled()
         }
+        .sensoryFeedback(.success, trigger: matched.count)
+        .sensoryFeedback(trigger: isWrong) { _, wrong in wrong ? .error : nil }
     }
 
     private func look(_ id: Int, selected: Int?) -> GameTile.Look {
