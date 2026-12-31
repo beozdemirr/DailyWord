@@ -5,17 +5,13 @@ struct WordEntry: TimelineEntry {
     let date: Date
     let word: String
     let meaning: String
-    var level = ""            // "B1"
-    var position = ""         // "2 / 5"
-    var detail = ""           // "/ɪmˈpruːv/ · fiil"
-    var example = ""
-    var translation = ""
+    var caption = ""          // "B1 · 2 / 5"
     var wordID: Int? = nil
 }
 
 struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> WordEntry {
-        WordEntry(date: .now, word: "word", meaning: "kelime", level: "B1", position: "1 / 5", detail: "/wɜːrd/ · isim")
+        WordEntry(date: .now, word: "word", meaning: "kelime", caption: "B1 · 1 / 5")
     }
 
     func getSnapshot(in context: Context, completion: @escaping (WordEntry) -> Void) {
@@ -43,11 +39,7 @@ struct Provider: TimelineProvider {
                 date: slot.date,
                 word: word.englishWord,
                 meaning: word.turkishMeaning,
-                level: word.cefrLevel.rawValue,
-                position: "\(slot.index) / \(slot.total)",
-                detail: "\(word.ipa) · \(word.partOfSpeech)",
-                example: word.exampleSentence1,
-                translation: word.exampleTranslation1,
+                caption: "\(word.cefrLevel.rawValue) · \(slot.index) / \(slot.total)",
                 wordID: word.id
             )
         }
@@ -61,13 +53,14 @@ struct Provider: TimelineProvider {
 
 struct WidgetWordView: View {
     @Environment(\.widgetFamily) private var family
-    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: WordEntry
+
+    private let ink = Color(red: 0.08, green: 0.09, blue: 0.11)
 
     var body: some View {
         content
             .widgetURL(entry.wordID.flatMap { URL(string: "dailyword://word/\($0)") })
-            .containerBackground(for: .widget) { Theme.brand }
+            .containerBackground(for: .widget) { background }
     }
 
     @ViewBuilder
@@ -96,92 +89,37 @@ struct WidgetWordView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
         case .systemSmall:
-            VStack(alignment: .leading, spacing: 4) {
-                header
-                Spacer(minLength: 0)
-                word(size: 28)
-                Text(entry.meaning).font(.subheadline).foregroundStyle(Theme.brandSoft)
-                    .lineLimit(2)
-            }
-            .home()
+            home(wordSize: 28, showCaption: false)
+                .foregroundStyle(.white)
 
         case .systemMedium:
-            VStack(alignment: .leading, spacing: 4) {
-                header
-                Spacer(minLength: 0)
-                word(size: 36)
-                detail
-                Text(entry.meaning).font(.title3).lineLimit(1)
-            }
-            .home()
+            home(wordSize: 38, showCaption: true)
 
         default:
-            VStack(alignment: .leading, spacing: 8) {
-                header
-                Spacer(minLength: 0)
-                word(size: 46)
-                detail
-                Text(entry.meaning).font(.title2).lineLimit(1)
-                Spacer(minLength: 0)
-                if !entry.example.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.example).font(.headline)
-                        Text(entry.translation).font(.subheadline).foregroundStyle(Theme.brandSoft)
-                    }
-                    .lineLimit(3)
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(box, in: RoundedRectangle(cornerRadius: 16))
-                }
+            home(wordSize: 46, showCaption: true)
+                .foregroundStyle(.white)
+        }
+    }
+
+    private func home(wordSize: CGFloat, showCaption: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if showCaption {
+                Text(entry.caption).font(.footnote).opacity(0.7)
             }
-            .home()
+            Text(entry.word).font(.system(size: wordSize, weight: .bold))
+            Text(entry.meaning).font(.title3)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    // Seviye etiketi ve günün kaçıncı kelimesi olduğu
-    @ViewBuilder
-    private var header: some View {
-        if !entry.level.isEmpty {
-            HStack {
-                if renderingMode == .fullColor {
-                    Badge(text: entry.level)
-                } else {
-                    // Renkli veya saydam ana ekranda dolgulu etiketin yazısı kaybolur.
-                    Text(entry.level).font(.subheadline.bold())
-                }
-                Spacer()
-                Text(entry.position)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.brandSoft)
-            }
+    // Küçük ve büyük koyu, orta açık renk (taslaktaki gibi).
+    private var background: Color {
+        switch family {
+        case .systemSmall, .systemLarge: ink
+        default: Color(.systemBackground)
         }
-    }
-
-    private func word(size: CGFloat) -> some View {
-        Text(entry.word)
-            .font(.system(size: size, weight: .bold, design: .rounded))
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-    }
-
-    @ViewBuilder
-    private var detail: some View {
-        if !entry.detail.isEmpty {
-            Text(entry.detail).font(.footnote).foregroundStyle(Theme.brandSoft).lineLimit(1)
-        }
-    }
-
-    private var box: Color {
-        renderingMode == .fullColor ? Theme.brandDeep : .white.opacity(0.12)
-    }
-}
-
-private extension View {
-    // Ana ekran boyutlarının ortak yerleşimi
-    func home() -> some View {
-        foregroundStyle(.white)
-            .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
