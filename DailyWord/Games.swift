@@ -4,7 +4,7 @@ import SwiftUI
 // Yeni oyun eklemek için: GameKind'a bir durum, GameView'daki switch'e oyunun ekranı.
 
 enum GameKind: String, CaseIterable, Identifiable {
-    case meaning, matching
+    case meaning, matching, crossword
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .meaning: "Doğru anlamı bul"
         case .matching: "Eşleştirme"
+        case .crossword: "Çengel bulmaca"
         }
     }
 
@@ -19,6 +20,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .meaning: "Dört seçenekten doğru Türkçe anlamı seç."
         case .matching: "İngilizce kelimeleri Türkçe anlamlarıyla eşleştir."
+        case .crossword: "İpuçları karelerde; birbirini kesen kelimeleri bul."
         }
     }
 
@@ -26,6 +28,7 @@ enum GameKind: String, CaseIterable, Identifiable {
         switch self {
         case .meaning: "checklist"
         case .matching: "arrow.left.arrow.right"
+        case .crossword: "squareshape.split.3x3"
         }
     }
 }
@@ -119,6 +122,7 @@ final class GameSession {
 struct GamesView: View {
     @Environment(WordStore.self) private var store
     @AppStorage("gameSource") private var savedSource = GameSource.mixed
+    @AppStorage("crosswordLanguage") private var language = CrosswordLanguage.english
     @State private var activeGame: GameKind?
 
     private var hasEnoughLearned: Bool { store.learned.count >= GameSource.minimumLearned }
@@ -137,30 +141,70 @@ struct GamesView: View {
                 Text(sourceNote).font(.footnote).foregroundStyle(.secondary)
 
                 ForEach(GameKind.allCases) { kind in
-                    Button { activeGame = kind } label: {
-                        HStack(spacing: 16) {
-                            Image(systemName: kind.icon)
-                                .font(.title.bold())
-                                .foregroundStyle(Theme.game)
-                                .frame(width: 64, height: 64)
-                                .background(Theme.gameInk, in: RoundedRectangle(cornerRadius: 18))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(kind.title).font(.title3.bold())
-                                Text(kind.detail).font(.subheadline)
-                            }
-                            .multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
+                    if kind == .crossword {
+                        crosswordCard
+                    } else {
+                        Button { activeGame = kind } label: {
+                            cardHeader(kind).panel(Theme.game, ink: Theme.gameInk)
                         }
-                        .panel(Theme.game, ink: Theme.gameInk)
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
             .padding(20)
         }
         .background(Theme.page)
         .navigationTitle("Oyunlar")
-        .fullScreenCover(item: $activeGame) { GameView(kind: $0, source: source) }
+        .fullScreenCover(item: $activeGame) { kind in
+            GameView(kind: kind,
+                     source: kind == .crossword && !hasEnough(for: language) ? .mixed : source)
+        }
+    }
+
+    private func cardHeader(_ kind: GameKind) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: kind.icon)
+                .font(.title.bold())
+                .foregroundStyle(Theme.game)
+                .frame(width: 64, height: 64)
+                .background(Theme.gameInk, in: RoundedRectangle(cornerRadius: 18))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(kind.title).font(.title3.bold())
+                Text(kind.detail).font(.subheadline)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+    }
+
+    // Bulmaca, kartın içindeki iki düğmeden biriyle başlar.
+    private var crosswordCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            cardHeader(.crossword)
+            HStack(spacing: 10) {
+                ForEach(CrosswordLanguage.allCases, id: \.self) { option in
+                    Button(option.rawValue) {
+                        language = option
+                        activeGame = .crossword
+                    }
+                    .buttonStyle(FilledButtonStyle(fill: Theme.gameInk, ink: Theme.game))
+                }
+            }
+            if source == .learned, CrosswordLanguage.allCases.contains(where: { !hasEnough(for: $0) }) {
+                Text("Öğrenilenlerle bulmaca için uygun en az \(Crossword.minimumLearned) kelime gerekir (İngilizce \(suitableLearned(.english)), Türkçe \(suitableLearned(.turkish))). Yetmezse Karışık açılır.")
+                    .font(.footnote)
+            }
+        }
+        .panel(Theme.game, ink: Theme.gameInk)
+    }
+
+    // Bulmacaya sığan öğrenilmiş kelime sayısı
+    private func suitableLearned(_ language: CrosswordLanguage) -> Int {
+        store.words.filter { store.isLearned($0) && language.answer($0) != nil }.count
+    }
+
+    private func hasEnough(for language: CrosswordLanguage) -> Bool {
+        suitableLearned(language) >= Crossword.minimumLearned
     }
 
     private var sourceNote: String {
@@ -179,7 +223,9 @@ struct GameView: View {
     @Environment(\.dismiss) private var dismiss
     let kind: GameKind
     let source: GameSource
+    @AppStorage("crosswordLanguage") private var language = CrosswordLanguage.english
     @State private var session: GameSession?
+    @State private var puzzle: Crossword?      // yalnızca çengel bulmacada
 
     var body: some View {
         NavigationStack {
@@ -192,6 +238,10 @@ struct GameView: View {
                             switch kind {
                             case .meaning: MeaningGame(session: session, finish: finish)
                             case .matching: MatchingGame(session: session, finish: finish)
+                            case .crossword:
+                                if let puzzle {
+                                    CrosswordGame(puzzle: puzzle, session: session, finish: finish)
+                                }
                             }
                         }
                     }
@@ -219,7 +269,14 @@ struct GameView: View {
     }
 
     private func start() {
-        let words = GameWords.pick(source, words: store.words, isLearned: { store.isLearned($0) })
+        let words: [Word]
+        if kind == .crossword {
+            let new = Crossword.make(language, source: source, words: store.words, isLearned: { store.isLearned($0) })
+            puzzle = new
+            words = new.entries.map(\.word)
+        } else {
+            words = GameWords.pick(source, words: store.words, isLearned: { store.isLearned($0) })
+        }
         session = GameSession(words: words, store: store)
     }
 

@@ -18,6 +18,7 @@ enum Theme {
     static let tint = Color(light: 0x534AB7, dark: 0xAFA9EC)
     static let page = Color(light: 0xFFFFFF, dark: 0x121118)
     static let row = Color(light: 0xEEEDFE, dark: 0x26243A)
+    static let activeRow = Color(light: 0xCECBF6, dark: 0x3C3489)  // bulmacada seçili kelime
     static let ink = Color(light: 0x26215C, dark: 0xFFFFFF)
     static let gameBar = Color(light: 0xD85A30, dark: 0xF5C4B3)   // açık zeminde okunan turuncu
     static let correct = Color(light: 0x9FE1CB, dark: 0x085041)
